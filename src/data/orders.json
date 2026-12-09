@@ -1,0 +1,12 @@
+[
+  { "id": "ORD-1001", "status": "delivered", "carrier": "Blue Dart", "eta": "2026-12-02", "updatedAt": "2026-12-02T14:20:00Z", "restricted": false },
+  { "id": "ORD-1002", "status": "pending", "carrier": null, "eta": null, "updatedAt": "2026-12-08T09:05:00Z", "restricted": false },
+  { "id": "ORD-1003", "status": "packed", "carrier": null, "eta": "2026-12-11", "updatedAt": "2026-12-08T07:40:00Z", "restricted": false },
+  { "id": "ORD-1004", "status": "shipped", "carrier": "Delhivery", "eta": "2026-12-10", "updatedAt": "2026-12-08T06:15:00Z", "restricted": false },
+  { "id": "ORD-1005", "status": "out_for_delivery", "carrier": "Ekart", "eta": "2026-12-08", "updatedAt": "2026-12-08T05:50:00Z", "restricted": false },
+  { "id": "ORD-1006", "status": "cancelled", "carrier": null, "eta": null, "updatedAt": "2026-12-06T12:00:00Z", "restricted": false },
+  { "id": "ORD-1007", "status": "shipped", "carrier": "DTDC", "eta": "2026-12-12", "updatedAt": "2026-12-07T19:30:00Z", "restricted": false },
+  { "id": "ORD-1008", "status": "delivered", "carrier": "Delhivery", "eta": "2026-12-05", "updatedAt": "2026-12-05T17:10:00Z", "restricted": false },
+  { "id": "ORD-1009", "status": "shipped", "carrier": "Blue Dart", "eta": "2026-12-09", "updatedAt": "2026-12-07T21:00:00Z", "restricted": true },
+  { "id": "ORD-1010", "status": "pending", "carrier": null, "eta": null, "updatedAt": "2026-12-08T10:25:00Z", "restricted": false }
+]

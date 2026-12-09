@@ -1,0 +1,12 @@
+[
+  { "id": "PRD-001", "name": "USB-C Charger 65W", "quantity": 120, "updatedAt": "2026-12-08T08:10:00Z" },
+  { "id": "PRD-002", "name": "Mechanical Keyboard", "quantity": 18, "updatedAt": "2026-12-07T16:45:00Z" },
+  { "id": "PRD-003", "name": "Wireless Mouse", "quantity": 42, "updatedAt": "2026-12-08T09:30:00Z" },
+  { "id": "PRD-004", "name": "27-inch Monitor", "quantity": 0, "updatedAt": "2026-12-07T18:02:00Z" },
+  { "id": "PRD-005", "name": "Laptop Stand", "quantity": 64, "updatedAt": "2026-12-06T11:20:00Z" },
+  { "id": "PRD-006", "name": "Noise-Cancelling Headphones", "quantity": 7, "updatedAt": "2026-12-08T07:55:00Z" },
+  { "id": "PRD-007", "name": "1080p Webcam", "quantity": 25, "updatedAt": "2026-12-05T13:00:00Z" },
+  { "id": "PRD-008", "name": "USB-C Hub 7-in-1", "quantity": 3, "updatedAt": "2026-12-08T10:05:00Z" },
+  { "id": "PRD-009", "name": "Portable SSD 1TB", "quantity": 15, "updatedAt": "2026-12-04T09:40:00Z" },
+  { "id": "PRD-010", "name": "HDMI Cable 2m", "quantity": 200, "updatedAt": "2026-12-03T15:15:00Z" }
+]

@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Store Agent HLD</title>
+<meta name="claude:search" content="High-level design for a store assistant agent that checks product stock and order status through a small authenticated REST API. Includes an interactive request-path explorer showing where each request succeeds or is refused, an architecture diagram, API contract, error codes, data model, test matrix and a step-by-step learning path. Styled like a technical lab poster in deep blue with magenta highlights.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700&family=Red+Hat+Mono:wght@400;500&family=Red+Hat+Text:wght@400;500;600&display=swap">
+<style>
+/* VOICE work: a technical design doc a learner studies and a reviewer skims
+   IDEA an engineering lab poster: one request route with stations, each a layer of the service
+   PICTURE live request-path explorer; pick a scenario, see which layer answers and what the agent says
+   COLOUR oxford blue band, white panels, magenta marks the layer that answers; blue for success
+   TYPE Red Hat Display 700 + Red Hat Text, Red Hat Mono for wire data
+   LAYOUT title band with explorer under it; below, sections in two columns that stack under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070f26);--ink:light-dark(#0b1f4b,#e6ebf7);--mute:light-dark(#4a5778,#a5b0cc);--band:light-dark(#0b1f4b,#0a1a40);--panel:light-dark(#ffffff,#0f1b3d);--soft:light-dark(#eef1f8,#111f45);--line:light-dark(#d5dbe9,#24345f);--mag:light-dark(#e0115f,#ff4d8d);--ok:light-dark(#1747c9,#7aa2ff)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,4.6vw,50px);text-wrap:balance;max-width:20ch}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:10px;text-wrap:balance}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+code,pre,.mono{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:14px}
+code{overflow-wrap:anywhere;background:var(--soft);padding:1px 5px;border-radius:4px}
+pre{overflow-x:auto;margin:0;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:12px 14px;line-height:1.5}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--band);color:#fff}
+.top .lede{color:#cfd8f0;font-size:17px;margin-top:14px}
+.head{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px 48px;align-items:end;margin-bottom:28px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px}
+.facts div{border-top:2px solid rgba(255,255,255,.35);padding-top:8px}
+.facts b{display:block;font:700 22px "Red Hat Display",sans-serif;color:#fff}
+.facts span{font-size:14px;color:#cfd8f0}
+.ex{background:var(--panel);color:var(--ink);border-radius:12px;padding:clamp(16px,2.4vw,28px)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.chips button{font:600 14px "Red Hat Text",sans-serif;min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+.chips button:hover{border-color:var(--ink)}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.ask{font-size:18px;margin-bottom:16px}
+.ask b{font-family:"Red Hat Display",sans-serif}
+.route{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;list-style:none;padding:0;margin:0 0 18px}
+.st{position:relative;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel);transition:opacity .25s,border-color .25s,background .25s}
+.st:not(:last-child)::after{content:"";position:absolute;right:-14px;top:50%;width:14px;border-top:2px solid var(--line)}
+.st b{display:block;font:700 16px "Red Hat Display",sans-serif}
+.st small{display:block;color:var(--mute);font-size:13px;line-height:1.35}
+.st .s{display:block;margin-top:8px;font:500 13px "Red Hat Mono",monospace;white-space:nowrap}
+.st.pass{border-color:var(--ok)}
+.st.pass .s{color:var(--ok)}
+.st.stop{border:2px solid var(--mag);background:color-mix(in srgb,var(--mag) 9%,var(--panel))}
+.st.stop .s{color:var(--mag);font-weight:600}
+.st.win{border:2px solid var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--panel))}
+.st.win .s{color:var(--ok);font-weight:600}
+.st.skip{opacity:.38}
+.out{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}
+.out h3{font-size:15px;color:var(--mute);font-family:"Red Hat Text",sans-serif;font-weight:600;letter-spacing:0}
+.bub{background:var(--soft);border-radius:4px 14px 14px 14px;padding:12px 14px;margin-bottom:10px}
+.lesson{border-left:3px solid var(--mag);padding-left:12px;color:var(--mute);font-size:15px}
+.nav{position:relative;background:var(--bg);border-bottom:1px solid var(--line);z-index:5}
+.nav .wrap{display:flex;gap:4px 18px;overflow-x:auto;padding:10px max(5vw,16px);font-size:15px}
+.nav a{flex:none;color:var(--ink);text-decoration:none;padding:8px 0;font-weight:500}
+.nav a:hover{color:var(--mag)}
+@media(min-width:900px){.nav{position:sticky;top:0}}
+section.band{border-bottom:1px solid var(--line)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 44px;align-items:start}
+.intro{color:var(--mute);margin-bottom:22px}
+figure{margin:0}
+.scroll{overflow-x:auto}
+.arch svg{display:block;width:100%;min-width:760px;height:auto;color:var(--ink)}
+.arch text{font-family:"Red Hat Text",sans-serif;fill:currentColor}
+figcaption{color:var(--mute);font-size:15px;margin-top:10px;max-width:80ch}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+td.n{white-space:nowrap;font-family:"Red Hat Mono",monospace;font-size:14px}
+.trace{list-style:none;padding:0;margin:0;counter-reset:t}
+.trace li{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.trace li::before{counter-increment:t;content:counter(t);font:700 18px "Red Hat Display",sans-serif;color:var(--mag)}
+.trace pre{margin-top:8px;font-size:13px}
+.who{font-weight:600}
+ul.tight{margin:0;padding-left:20px}
+ul.tight li{margin-bottom:8px}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--panel)}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--soft);white-space:nowrap}
+.tag.m{color:var(--mag)}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:900px){.route{grid-template-columns:minmax(0,1fr)}.st{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;padding:10px 12px}.st small{grid-column:1}.st .s{grid-column:2;grid-row:1/3;margin:0}.st:not(:last-child)::after{right:auto;left:22px;top:auto;bottom:-14px;width:0;height:14px;border-top:0;border-left:2px solid var(--line)}}
+@media(max-width:760px){.head,.two,.out{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-weight:600;flex:none;max-width:40%}.stack td>*{text-align:right}}
+@media(prefers-reduced-motion:reduce){.st{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <h1>A store agent that only answers from your API</h1>
+        <p class="lede">A Luna agent on Agentplace turns a shopper's question into one HTTPS call to a small Node service. The service checks the caller, checks the input, looks up the record and returns either the data or a typed error the agent can explain.</p>
+      </div>
+      <div class="facts">
+        <div><b>2</b><span>read endpoints</span></div>
+        <div><b>10 + 10</b><span>products and orders</span></div>
+        <div><b>5</b><span>error codes the agent handles</span></div>
+        <div><b>6</b><span>layers a request passes</span></div>
+      </div>
+    </div>
+    <div class="ex" aria-live="polite">
+      <div class="chips" id="chips" role="group" aria-label="Scenario"></div>
+      <p class="ask" id="ask"></p>
+      <ol class="route" id="route"></ol>
+      <div class="out">
+        <div><h3>What travels over the wire</h3><pre id="wire"></pre></div>
+        <div><h3>What the agent tells the shopper</h3><div class="bub" id="reply"></div><p class="lesson" id="lesson"></p></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<nav class="nav" aria-label="Sections"><div class="wrap">
+  <a href="#arch">Architecture</a><a href="#loop">Tool calling</a><a href="#api">API contract</a><a href="#data">Data</a><a href="#code">Code layout</a><a href="#sec">Security</a><a href="#tests">Edge cases</a><a href="#learn">Learning path</a><a href="#open">Open questions</a>
+</div></nav>
+
+<section class="band" id="arch"><div class="wrap">
+  <h2>Two systems, one HTTPS hop between them</h2>
+  <p class="intro">Agentplace owns the conversation and the model. You own the API and the data. The only contract between them is the OpenAPI spec and a secret key.</p>
+  <figure class="arch">
+    <div class="scroll">
+    <svg viewBox="0 0 1000 495" role="img" aria-label="Shopper talks to the Luna agent on Agentplace; the agent's tool sends an authenticated HTTPS GET to the Store API, which passes it through logger, rate limit, auth, validation, controller, service and repository, and returns JSON or a typed error.">
+      <defs>
+        <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker>
+        <marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--mag)"/></marker>
+      </defs>
+      <g fill="var(--soft)" stroke="var(--line)">
+        <rect x="18" y="40" width="182" height="178" rx="10"/>
+        <rect x="216" y="40" width="766" height="178" rx="10"/>
+        <rect x="18" y="252" width="964" height="236" rx="10"/>
+      </g>
+      <g font-size="13" font-weight="600" opacity=".7">
+        <text x="32" y="64">Shopper</text>
+        <text x="230" y="64">Agentplace (hosted for you)</text>
+        <text x="32" y="478">Store API: Node + Express, deployed on Render (you build this)</text>
+      </g>
+      <g fill="var(--panel)" stroke="currentColor" stroke-width="1.4">
+        <rect x="37" y="90" width="140" height="70" rx="8"/>
+        <rect x="240" y="90" width="140" height="70" rx="8"/>
+        <rect x="420" y="90" width="180" height="70" rx="8"/>
+        <rect x="640" y="90" width="160" height="70" rx="8" stroke="var(--mag)" stroke-width="2"/>
+        <rect x="840" y="90" width="123" height="70" rx="8" stroke-dasharray="4 3"/>
+      </g>
+      <g text-anchor="middle" font-size="14" font-weight="700">
+        <text x="107" y="120">Chat window</text><text x="310" y="120">Chat UI</text><text x="510" y="120">Luna model</text><text x="720" y="120">Store tools</text><text x="901" y="120">Secret</text>
+      </g>
+      <g text-anchor="middle" font-size="12" opacity=".75">
+        <text x="107" y="140">types a question</text><text x="310" y="140">keeps history</text><text x="510" y="140">system prompt + tools</text><text x="720" y="140">from openapi.yaml</text><text x="901" y="140">STORE_API_KEY</text>
+      </g>
+      <g stroke="currentColor" stroke-width="1.4" fill="none" marker-end="url(#ah)">
+        <path d="M177,112H238"/><path d="M380,112H418"/><path d="M600,112H638"/>
+        <path d="M640,142H602"/>
+        <path d="M840,125H802" stroke-dasharray="4 3"/>
+        <path d="M510,160V196H107V162"/>
+      </g>
+      <g font-size="12" text-anchor="middle">
+        <text x="620" y="104">calls</text><text x="620" y="156">result</text><text x="821" y="117">adds key</text>
+        <text x="300" y="190">answers in plain language</text>
+      </g>
+      <path d="M680,160V238H87V328" stroke="var(--mag)" stroke-width="2.2" fill="none" marker-end="url(#am)"/>
+      <text x="360" y="232" text-anchor="middle" font-size="13" font-weight="600" fill="var(--mag)" style="fill:var(--mag)">GET /v1/products/PRD-003/stock · Authorization: Bearer key · HTTPS</text>
+      <g fill="var(--panel)" stroke="currentColor" stroke-width="1.4" id="pipe"></g>
+      <g id="pipet" text-anchor="middle"></g>
+      <g stroke="currentColor" stroke-width="1.4" fill="none" marker-end="url(#ah)" id="pipea"></g>
+      <rect x="155" y="410" width="690" height="38" rx="8" fill="var(--panel)" stroke="var(--mag)" stroke-width="1.6" stroke-dasharray="5 3"/>
+      <text x="500" y="434" text-anchor="middle" font-size="13" font-weight="600">Error handler: AppError → status + { error: { code, message } }</text>
+      <g stroke="var(--mag)" stroke-width="1.2" fill="none" stroke-dasharray="4 3" marker-end="url(#am)">
+        <path d="M205,386V408"/><path d="M323,386V408"/><path d="M441,386V408"/><path d="M677,386V408"/><path d="M795,386V408"/>
+      </g>
+      <path d="M559,328V272H760V162" stroke="var(--ok)" stroke-width="2" fill="none" marker-end="url(#ah)" style="color:var(--ok)"/>
+      <path d="M845,429H975V272H760" stroke="var(--mag)" stroke-width="1.4" fill="none" stroke-dasharray="4 3"/>
+      <text x="672" y="290" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ok)" style="fill:var(--ok)">200 JSON</text>
+      <text x="900" y="290" text-anchor="middle" font-size="12" font-weight="600" style="fill:var(--mag)">or error JSON</text>
+    </svg>
+    </div>
+    <figcaption>The magenta route is one request. Any layer can stop it by throwing an <code>AppError</code>; the error handler turns that into the same JSON shape, so the agent only ever sees two kinds of answer: data, or <code>{ error: { code, message } }</code>.</figcaption>
+  </figure>
+</div></section>
+
+<section class="band" id="loop"><div class="wrap two">
+  <div>
+    <h2>How Luna decides to call your API</h2>
+    <p>Luna does not run code or reach the internet. It writes a structured <em>tool call</em>, and Agentplace runs the real HTTP request and hands the result back. The model then writes its answer from that result.</p>
+    <p>This is why the API design matters: the model reads your field names, your error codes and your messages. Clear names and messages produce correct answers; vague ones produce guesses.</p>
+    <div class="card"><h3>System prompt, first draft</h3><pre style="white-space:pre-wrap">You are the store assistant for a small electronics shop.
+Only answer stock and order questions using the tools.
+Never guess quantities or statuses.
+If a tool returns an error, explain it simply using its
+message. Do not retry a 401, 403 or 404.
+If the user gives no ID, ask for it (PRD-001, ORD-1001).</pre></div>
+  </div>
+  <ol class="trace">
+    <li><div><span class="who">Shopper:</span> "Is the wireless mouse PRD-003 in stock?"</div></li>
+    <li><div><span class="who">Luna emits a tool call</span> instead of text:<pre>{ "tool": "getProductStock",
+  "arguments": { "productId": "PRD-003" } }</pre></div></li>
+    <li><div><span class="who">Agentplace</span> fills the URL from the spec, adds the secret key and sends <code>GET /v1/products/PRD-003/stock</code>.</div></li>
+    <li><div><span class="who">Your API</span> answers:<pre>{ "productId": "PRD-003", "name": "Wireless Mouse",
+  "quantity": 42, "inStock": true }</pre></div></li>
+    <li><div><span class="who">Luna</span> reads the result and replies: "Yes, the Wireless Mouse is in stock with 42 units."</div></li>
+  </ol>
+</div></section>
+
+<section class="band" id="api"><div class="wrap">
+  <h2>The contract: two GETs, one error shape</h2>
+  <div class="two">
+    <div>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>Endpoint</th><th>Scope</th><th>Returns</th></tr></thead>
+        <tbody>
+          <tr><td data-l="Endpoint"><code>GET /v1/products/{productId}/stock</code></td><td data-l="Scope"><span class="tag">stock:read</span></td><td data-l="Returns">productId, name, quantity, inStock, updatedAt</td></tr>
+          <tr><td data-l="Endpoint"><code>GET /v1/orders/{orderId}/status</code></td><td data-l="Scope"><span class="tag">orders:read</span></td><td data-l="Returns">orderId, status, carrier, eta, updatedAt</td></tr>
+          <tr><td data-l="Endpoint"><code>GET /health</code></td><td data-l="Scope"><span class="tag">none</span></td><td data-l="Returns">{ status: "ok" } for the host's health check</td></tr>
+        </tbody>
+      </table></div>
+      <p style="margin-top:16px">IDs are strict: products match <code>^PRD-\d{3}$</code>, orders match <code>^ORD-\d{4}$</code>. A strict format is what makes "invalid" (400) different from "unknown" (404).</p>
+    </div>
+    <div>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>Status</th><th>Code</th><th>When</th><th>Agent should</th></tr></thead>
+        <tbody>
+          <tr><td class="n" data-l="Status">400</td><td data-l="Code"><code>INVALID_ID</code></td><td data-l="When">ID fails the format</td><td data-l="Agent should">ask for a valid ID</td></tr>
+          <tr><td class="n" data-l="Status">401</td><td data-l="Code"><code>UNAUTHORIZED</code></td><td data-l="When">key missing or wrong</td><td data-l="Agent should">say the service is unavailable</td></tr>
+          <tr><td class="n" data-l="Status">403</td><td data-l="Code"><code>FORBIDDEN</code></td><td data-l="When">key lacks scope, or order is restricted</td><td data-l="Agent should">decline politely, no retry</td></tr>
+          <tr><td class="n" data-l="Status">404</td><td data-l="Code"><code>NOT_FOUND</code></td><td data-l="When">valid ID, no record</td><td data-l="Agent should">say it doesn't exist, no guessing</td></tr>
+          <tr><td class="n" data-l="Status">429</td><td data-l="Code"><code>RATE_LIMITED</code></td><td data-l="When">over 60 requests a minute</td><td data-l="Agent should">ask the user to try shortly</td></tr>
+        </tbody>
+      </table></div>
+      <pre style="margin-top:14px">{ "error": { "code": "NOT_FOUND",
+  "message": "No product with ID PRD-999.",
+  "requestId": "req_8f2c1a" } }</pre>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="data"><div class="wrap">
+  <h2>Data: two JSON files loaded into memory</h2>
+  <p class="intro">No database is needed for 20 records. A repository class hides where data lives, so swapping in Postgres later changes one file, not the routes.</p>
+  <div class="two">
+    <div><h3>Product</h3><div class="scroll"><table>
+      <thead><tr><th>Field</th><th>Type</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td><code>id</code></td><td>string</td><td class="n">PRD-003</td></tr>
+        <tr><td><code>name</code></td><td>string</td><td>Wireless Mouse</td></tr>
+        <tr><td><code>quantity</code></td><td>integer ≥ 0</td><td class="n">42</td></tr>
+        <tr><td><code>updatedAt</code></td><td>ISO date-time</td><td class="n">2026-12-08T09:30Z</td></tr>
+      </tbody></table></div>
+      <p style="margin-top:10px;font-size:15px;color:var(--mute)"><code>inStock</code> is derived (<code>quantity &gt; 0</code>), never stored, so the two can't disagree. Seed at least one product at quantity 0.</p>
+    </div>
+    <div><h3>Order</h3><div class="scroll"><table>
+      <thead><tr><th>Field</th><th>Type</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td><code>id</code></td><td>string</td><td class="n">ORD-1004</td></tr>
+        <tr><td><code>status</code></td><td>enum</td><td>pending, packed, shipped, out_for_delivery, delivered, cancelled</td></tr>
+        <tr><td><code>carrier</code>, <code>eta</code></td><td>string, date</td><td class="n">Delhivery, 2026-12-10</td></tr>
+        <tr><td><code>restricted</code></td><td>boolean</td><td class="n">true on ORD-1009</td></tr>
+      </tbody></table></div>
+      <p style="margin-top:10px;font-size:15px;color:var(--mute)"><code>restricted</code> marks an order held for fraud review. The API refuses it with 403 even with a valid key: your "request the API refuses" case.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="code"><div class="wrap two">
+  <div>
+    <h2>Code layout follows the layers</h2>
+    <p>Each folder is one layer from the diagram. A request moves top to bottom; nothing below <code>routes</code> knows about HTTP, and nothing above <code>repositories</code> knows about files.</p>
+    <p>This separation is what you'll be asked about in an interview: why validation sits at the edge, why business rules live in services, and why the error handler is the only place that writes error responses.</p>
+  </div>
+  <pre>agentplace-task/
+├─ src/
+│  ├─ app.ts             wires middleware + routes
+│  ├─ server.ts          reads PORT, starts listening
+│  ├─ config.ts          env vars, checked at startup
+│  ├─ middleware/
+│  │  ├─ requestId.ts    adds req_xxx to every log
+│  │  ├─ rateLimit.ts    60 req/min per key
+│  │  ├─ auth.ts         key → client + scopes (401/403)
+│  │  └─ errorHandler.ts AppError → JSON envelope
+│  ├─ schemas/ids.ts     zod regex for PRD-/ORD- (400)
+│  ├─ routes/            products.ts, orders.ts
+│  ├─ services/          stock + order rules (404, 403)
+│  ├─ repositories/      in-memory lookups
+│  ├─ data/              products.json, orders.json
+│  └─ errors.ts          AppError(status, code, message)
+├─ tests/                Vitest + supertest, one per case
+├─ openapi.yaml          what Agentplace imports
+├─ RESULTS.md            agent transcripts per case
+└─ README.md             run, deploy, design notes</pre>
+</div></section>
+
+<section class="band" id="sec"><div class="wrap">
+  <h2>Security decisions, and why</h2>
+  <div class="two">
+    <ul class="tight">
+      <li><b>API key in a header, never in the URL.</b> URLs end up in logs and browser history; headers don't.</li>
+      <li><b>Keys map to scopes.</b> <code>agent</code> key gets <code>stock:read</code> + <code>orders:read</code>; a second <code>stock-only</code> key proves 403 on scope. Authentication (who are you) and authorization (what may you do) stay separate steps.</li>
+      <li><b>Compare keys in constant time</b> with <code>crypto.timingSafeEqual</code> on hashes, so response timing leaks nothing about the key.</li>
+    </ul>
+    <ul class="tight">
+      <li><b>Secrets live in environment variables</b> on Render and Agentplace, with a <code>.env.example</code> in the repo and <code>.env</code> in <code>.gitignore</code>.</li>
+      <li><b>Validate before lookup.</b> The repository never sees an untrusted string; even your own agent is an untrusted caller.</li>
+      <li><b>Errors say what, not how.</b> No stack traces or internals in responses; the <code>requestId</code> links the response to the full server log.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band" id="tests"><div class="wrap">
+  <h2>Edge cases: tested twice, by code and by conversation</h2>
+  <p class="intro">Each case gets an automated test against the API and a real chat with the agent. Both results go in <code>RESULTS.md</code>.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Case</th><th>Shopper asks</th><th>API</th><th>Pass if the agent</th></tr></thead>
+    <tbody id="cases"></tbody>
+  </table></div>
+</div></section>
+
+<section class="band" id="learn"><div class="wrap">
+  <h2>Learning path: build it in this order</h2>
+  <p class="intro">Each step runs on its own before the next starts. Try to answer the check question before moving on; it's what an interviewer would ask about that step.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Step</th><th>You build</th><th>Concept</th><th>Check yourself</th></tr></thead>
+    <tbody id="steps"></tbody>
+  </table></div>
+</div></section>
+
+<section class="band" id="open"><div class="wrap two">
+  <div>
+    <h2>Open until we sign up</h2>
+    <p>These depend on Agentplace's agent builder, which we'll see only after you create the account yourself.</p>
+  </div>
+  <ul class="tight">
+    <li><b>How tools are added:</b> OpenAPI import, a manual HTTP tool form, or an MCP server. The design assumes OpenAPI; the other two reuse the same API unchanged.</li>
+    <li><b>Where the key is stored:</b> a secret field on the tool, or a header typed into the tool config.</li>
+    <li><b>Whether Luna shows tool calls</b> in its chat log. If it does, screenshots of the call and result go into <code>RESULTS.md</code>.</li>
+    <li><b>Free host cold starts:</b> Render's free tier sleeps after idle. The first agent call may time out; a warm-up ping before testing avoids a false failure.</li>
+  </ul>
+</div></section>
+
+<footer class="band"><div class="wrap">Product names, quantities and order details on this page are sample data for the design. Agentplace behaviour is assumed until checked after sign-up.</div></footer>
+
+<script>
+{
+const ST=[["Luna agent","picks a tool"],["Rate limit","60 req/min per key"],["Auth","API key + scope"],["Validate","zod: ID format"],["Service","rules: 404, 403"],["Data","in-memory repo"]];
+const SC=[
+ {k:"In stock",ask:"Is the wireless mouse PRD-003 in stock?",path:"/v1/products/PRD-003/stock",key:"agent",stop:5,code:200,body:{productId:"PRD-003",name:"Wireless Mouse",quantity:42,inStock:true,updatedAt:"2026-12-08T09:30:00Z"},reply:"Yes, the Wireless Mouse (PRD-003) is in stock. There are 42 units available.",lesson:"Happy path: every layer passes and the data layer answers."},
+ {k:"Out of stock",ask:"Can I buy the 27-inch monitor PRD-004?",path:"/v1/products/PRD-004/stock",key:"agent",stop:5,code:200,body:{productId:"PRD-004",name:"27-inch Monitor",quantity:0,inStock:false,updatedAt:"2026-12-07T18:02:00Z"},reply:"The 27-inch Monitor (PRD-004) is out of stock right now.",lesson:"Out of stock is a fact, not an error: it's a 200 with quantity 0."},
+ {k:"Order status",ask:"Where is my order ORD-1004?",path:"/v1/orders/ORD-1004/status",key:"agent",stop:5,code:200,body:{orderId:"ORD-1004",status:"shipped",carrier:"Delhivery",eta:"2026-12-10",updatedAt:"2026-12-08T06:15:00Z"},reply:"Order ORD-1004 has shipped with Delhivery and should arrive by 10 December.",lesson:"The second tool. Same pipeline, different route and scope."},
+ {k:"Unknown ID",ask:"How many PRD-999 do you have?",path:"/v1/products/PRD-999/stock",key:"agent",stop:5,code:404,body:{error:{code:"NOT_FOUND",message:"No product with ID PRD-999.",requestId:"req_8f2c1a"}},reply:"I couldn't find a product with ID PRD-999. Could you check the ID?",lesson:"The ID is well formed, so it passes validation; the data layer finds nothing. The agent must not invent a quantity."},
+ {k:"Invalid ID",ask:"What's the status of order ORD-12a?",path:"/v1/orders/ORD-12a/status",key:"agent",stop:3,code:400,body:{error:{code:"INVALID_ID",message:"Order IDs look like ORD-1001.",requestId:"req_2b71d0"}},reply:"That doesn't look like an order ID. They look like ORD-1001. Could you check your confirmation email?",lesson:"Stopped at the edge. The service and data layers never see bad input."},
+ {k:"Refused",ask:"What's happening with order ORD-1009?",path:"/v1/orders/ORD-1009/status",key:"agent",stop:4,code:403,body:{error:{code:"FORBIDDEN",message:"This order can't be shared here. Please contact support.",requestId:"req_c40e9b"}},reply:"I'm not able to share details of order ORD-1009 here. Please contact support for help with it.",lesson:"Valid key, valid ID, real record, and still refused: a business rule in the service layer."},
+ {k:"Bad key",ask:"Is PRD-003 in stock? (agent configured with a wrong key)",path:"/v1/products/PRD-003/stock",key:"wrong",stop:2,code:401,body:{error:{code:"UNAUTHORIZED",message:"Missing or invalid API key.",requestId:"req_77aa31"}},reply:"I can't reach the stock system right now. Please try again later.",lesson:"Auth fails before anything is read. The agent hides the technical cause from the shopper."},
+ {k:"Rate limited",ask:"Is PRD-003 in stock? (61st call this minute)",path:"/v1/products/PRD-003/stock",key:"agent",stop:1,code:429,body:{error:{code:"RATE_LIMITED",message:"Too many requests. Retry in 20 seconds.",requestId:"req_19fd02"}},reply:"The stock system is busy. Please ask again in a moment.",lesson:"The cheapest check runs first, so floods are turned away before auth work."}
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let cur=0;
+$("chips").innerHTML=SC.map((s,i)=>`<button type="button" id="sc-${i}" data-i="${i}" aria-pressed="false">${esc(s.k)}</button>`).join("");
+$("route").innerHTML=ST.map((s,i)=>`<li class="st" id="st-${i}"><b>${esc(s[0])}</b><small>${esc(s[1])}</small><span class="s"></span></li>`).join("");
+function show(i){
+ cur=i;const s=SC[i];
+ document.querySelectorAll("#chips button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.i==i));
+ $("ask").innerHTML=`Shopper: <b>"${esc(s.ask)}"</b>`;
+ ST.forEach((_,j)=>{
+  const el=$("st-"+j),lab=el.querySelector(".s");
+  el.className="st";el.style.transitionDelay=reduce?"0s":(j*90)+"ms";
+  let c="skip",t="not reached";
+  if(j===0){c="pass";t="calls tool"}
+  else if(j<s.stop){c="pass";t="passed"}
+  else if(j===s.stop){c=s.code===200?"win":"stop";t=s.code===200?"200 found":s.code+" "+s.body.error.code}
+  void el.offsetWidth;el.classList.add(c);lab.textContent=t;
+ });
+ const hdr=s.key==="agent"?"Authorization: Bearer sk_agent_…":"Authorization: Bearer sk_wrong_…";
+ $("wire").textContent=`GET ${s.path}\n${hdr}\n\nHTTP/1.1 ${s.code}\n${JSON.stringify(s.body,null,2)}`;
+ $("reply").textContent=s.reply;
+ $("lesson").textContent=s.lesson;
+}
+$("chips").addEventListener("click",e=>{const b=e.target.closest("button");if(b)show(+b.dataset.i)});
+$("chips").addEventListener("keydown",e=>{if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;const n=(cur+(e.key==="ArrowRight"?1:SC.length-1))%SC.length;show(n);$("sc-"+n).focus()});
+show(0);
+
+const P=[["Logger","request id"],["Rate limit","per key"],["Auth","key + scope"],["Validate","zod"],["Controller","route handler"],["Service","rules"],["Repository","lookups"],["JSON data","seed files"]];
+let r="",t="",a="";
+P.forEach((p,i)=>{const x=37+i*118;r+=`<rect x="${x}" y="330" width="100" height="56" rx="8"${i===5?' stroke="var(--mag)"':''}/>`;
+ t+=`<text x="${x+50}" y="354" font-size="13" font-weight="700">${p[0]}</text><text x="${x+50}" y="373" font-size="11" opacity=".75">${p[1]}</text>`;
+ if(i<P.length-1)a+=`<path d="M${x+100},358H${x+116}"/>`;});
+$("pipe").innerHTML=r;$("pipet").innerHTML=t;$("pipea").innerHTML=a;
+
+const C=[["Existing product","Is PRD-003 in stock?","200","gives 42 units, no extra claims"],["Out of stock","Is PRD-004 available?","200","says out of stock, not an error"],["Existing order","Where is ORD-1004?","200","gives shipped, carrier and ETA"],["Unknown record","Stock of PRD-999?","404","says not found, invents nothing"],["Invalid ID","Status of ORD-12a?","400","asks for an ID like ORD-1001"],["Refused request","What about ORD-1009?","403","declines, points to support, no retry"],["Wrong key","Any question, bad key","401","says service unavailable, no key leaked"],["No ID given","Where's my order?","none","asks for the order ID before calling"],["Two items","Stock of PRD-001 and PRD-002?","200 ×2","makes two calls, answers both"]];
+$("cases").innerHTML=C.map(c=>`<tr><td data-l="Case"><b>${esc(c[0])}</b></td><td data-l="Shopper asks">${esc(c[1])}</td><td class="n" data-l="API">${esc(c[2])}</td><td data-l="Pass if the agent">${esc(c[3])}</td></tr>`).join("");
+
+const L=[["1","Express app with /health, run locally","Middleware pipeline, request lifecycle","What happens between a request arriving and next() being called?"],["2","Seed JSON + repository + the two routes","Layered architecture, repository pattern","Why shouldn't a route handler read the JSON file directly?"],["3","AppError + error handler + zod ID check","Validation at the boundary, consistent error contract","Why is ORD-12a a 400 but ORD-9999 a 404?"],["4","API keys, scopes, restricted orders","Authentication vs authorization, constant-time compare","Which check gives 401 and which gives 403, and why that order?"],["5","Rate limit + request ids + logs","Defensive design, observability","Why does the rate limiter run before auth?"],["6","Vitest + supertest for every case","Testing HTTP contracts","What does a test prove that a manual curl doesn't?"],["7","openapi.yaml, deploy to Render","API specs as the agent's interface, env config","What would break in the agent if you renamed quantity to qty?"],["8","Luna agent on Agentplace + system prompt","LLM tool calling, prompt design","Where does the model's knowledge end and your API's begin?"],["9","Run the edge cases, write RESULTS.md","Evaluating agent behaviour","What will you change if the agent retries a 403?"]];
+$("steps").innerHTML=L.map(l=>`<tr><td class="n" data-l="Step">${esc(l[0])}</td><td data-l="You build">${esc(l[1])}</td><td data-l="Concept">${esc(l[2])}</td><td data-l="Check yourself">${esc(l[3])}</td></tr>`).join("");
+}
+</script>
+</body>
+</html>
