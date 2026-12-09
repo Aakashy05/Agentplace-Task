@@ -1,5 +1,7 @@
 import { Router } from "express";
 import type { ProductService } from "../services/productService.js";
+import { validateParams } from "../middleware/validate.js";
+import { ProductParams } from "../schemas/ids.js";
 
 // The route (controller) translates between HTTP and the service:
 // read input from the request, call the service, turn the result into a response.
@@ -8,7 +10,8 @@ import type { ProductService } from "../services/productService.js";
 export function productsRouter(service: ProductService): Router {
   const router = Router();
 
-  router.get("/:productId/stock", (req, res) => {
+  // Handlers run left to right: validate first, then the route handler.
+  router.get("/:productId/stock", validateParams(ProductParams), (req, res) => {
     res.json(service.getStock(req.params.productId));
   });
 

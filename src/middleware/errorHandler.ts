@@ -6,6 +6,8 @@ import { AppError } from "../errors.js";
 // Express 5 sends both thrown errors and rejected promises from routes here.
 export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction) {
   if (err instanceof AppError) {
+    // HTTP says a 401 must name the auth scheme the caller should use.
+    if (err.status === 401) res.set("WWW-Authenticate", "Bearer");
     res.status(err.status).json({ error: { code: err.code, message: err.message } });
     return;
   }

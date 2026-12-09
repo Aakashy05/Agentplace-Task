@@ -6,11 +6,18 @@ import { InMemoryOrderRepository } from "./repositories/orderRepository.js";
 import { OrderService } from "./services/orderService.js";
 import { ordersRouter } from "./routes/orders.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+import { createAuthenticator, requireScope, type ClientKey } from "./middleware/auth.js";
+
+export interface AppOptions {
+  // Which API keys exist and what each may do. server.ts builds this from
+  // environment variables; tests (Step 6) pass their own fake keys.
+  apiKeys: ClientKey[];
+}
 
 // createApp builds the Express app but does not start listening.
 // Keeping "build" and "listen" apart lets tests (Step 6) call the app
 // directly with supertest, without opening a real network port.
-export function createApp() {
+export function createApp({ apiKeys }: AppOptions) {
   const app = express();
 
   // Wiring: build each layer and hand it to the one above.
@@ -46,8 +53,14 @@ export function createApp() {
     res.json({ status: "ok", uptimeSeconds: Math.round(process.uptime()) });
   });
 
+  // Everything under /v1 needs a valid key. /health above stays public.
+  // Placed before the routers, so an unauthenticated caller can't even learn
+  // which routes exist: /v1/anything without a key is 401, not 404.
+  app.use("/v1", createAuthenticator(apiKeys));
+
   // Versioned paths (/v1) let us change the contract later without breaking the agent.
-  app.use("/v1/products", productsRouter(productService));
+  // Each router declares the scope it needs, right where it's mounted.
+  app.use("/v1/products", requireScope("stock:read"), productsRouter(productService));
   app.use("/v1/orders", ordersRouter(orderService));
 
   // Anything that matched no route above ends here. Even this "route not found"
